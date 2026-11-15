@@ -37,6 +37,7 @@ Recommended Client to use with Server : https://162.35.161.103/downloads/Rose-cl
    - [Milestone 15 — Autonomous Living World Dynamics, Stranger Rescues, Camp Vignettes & Natural AI](#milestone-15--autonomous-living-world-dynamics-stranger-rescues-camp-vignettes--natural-ai-completed--verified)
    - [Milestone 16 — Guard Perimeters, Panic Kiting, Social Circles & Drop Hype](#milestone-16--guard-perimeters-panic-kiting-social-circles--drop-hype-completed--verified)
    - [Milestone 17 — Environmental Awareness, Hazards, Grudges & Hospitality](#milestone-17--environmental-awareness-hazards-grudges--hospitality-completed--verified)
+   - [Milestone 18 — Vulnerability Exploits, Bottlenecks, NPC Immersion, Rivalry & Caravans](#milestone-18--vulnerability-exploits-bottlenecks-npc-immersion-rivalry--caravans-completed--verified)
 3. [Roadmap & Upcoming Milestones](#roadmap--upcoming-milestones)
 4. [Intelligent AI Companion & PlayerBot Deep-Dive](#intelligent-ai-companion--playerbot-deep-dive)
    - [1. Real Player Auto-Grouping](#1-real-player-auto-grouping)
@@ -425,11 +426,25 @@ RosE Resurrected utilizes a distributed 3-tier server model communicating via TC
 - **Field Hospitality & Generosity to Weary Travelers**:
   - Resting or idle bots warmly welcome passing real players who are resting or low on HP/MP, offering hot traveler's broth, polite bows, and healing/haste charms to weary wanderers on the road.
 
+### Milestone 18 — Vulnerability Exploits, Bottlenecks, NPC Immersion, Rivalry & Caravans (Completed & Verified)
+- **Autonomous Vulnerability Exploitation & CC Synergies**:
+  - Companions monitor mob combat debuff states in real-time (`CheckVulnerabilityExploit`). When a monster is stunned, slowed, or casting a high-threat spell, companions detect the vulnerability window, calling out the opening (*"Target is immobilized! Unloading heavy damage!"*) and immediately casting their hardest-hitting damage spells (Mana Spear, Triple Arrow, Voltage Crash) into the window.
+- **Intelligent Terrain Bottlenecks & Single-File Bridge Formations**:
+  - Companions actively monitor terrain coordinates and corridor architecture (`CheckTerrainBottlenecks`). When crossing narrow bridges (Junon Main Bridge), mountain access ramps (Zant South Ramp), or subterranean dungeon corridors (Goblin/George Caves), companions collapse wide lateral formations into a tight single-file column directly behind the party leader with immersive callouts (*"Tight bridge ahead! Single file formation!"*), expanding back out into wedge formation once reaching open terrain.
+- **Town NPC Listening Gestures & Hub Lore Commentary**:
+  - When the party stops near prominent city and outpost NPCs (Mayor Darren, Mildun, Crune, Judy, Elder Keenu) (`CheckTownNpcInteractions`), companions turn towards the NPC, perform attentive nodding gestures (`DoEmote 2`), and offer lore-rich contextual commentary regarding the town's history, local quests, and regional gossip.
+- **Spontaneous Inter-Companion Kill Rivalries & Roadside Dice Games**:
+  - Autonomous squad dynamics between party companions (`CheckInterBotRivalryAndDice`). During mob takedowns, companion DPS and tanks compare kill tallies and bicker over glory. During campfire resting downtime, companions challenge each other to roadside d20 dice rolls (`DoEmote 3` cheer, `DoEmote 4` groan) to see who buys the next round of tavern drinks.
+- **Autonomous Loyalty Spoils & Hand-Crafted Companion Gifts**:
+  - High-affinity companions (Affinity $\ge 75$) express their devotion through hand-crafted spoils presented directly to the leader (`CheckCompanionLoyaltyGift`). Every ~6.5 minutes during peaceful downtime, companions present rare hand-crafted supplies (Holy Draughts, Starstones, rare alloy ingots) accompanied by fanfare horn celebrations.
+- **Ambient Road Patrol Caravans & Traveler Intel Exchange**:
+  - Ambient roaming bots and road travelers acknowledge each other when crossing paths (`CheckRoadCaravanIntel`). Passing bots exchange friendly waves (`DoEmote 1`) and dynamic real-time intel reports regarding local road safety, monster pack movements, and dungeon rumors.
+
 ---
 
 ## Roadmap & Upcoming Milestones
 
-### Milestone 18 — Advanced World Events, Raids & Planetary Expansion (In Design)
+### Milestone 19 — Advanced World Events, Raids & Planetary Expansion (In Design)
 - [ ] **Planet Luna & Orlo Expansion Polish**: Review and verify space flight transitions, low-gravity physics, and unique monster spawn definitions.
 - [ ] **World Boss Multi-Phase Mechanics**: Implement multi-phase enrage timers, area-of-effect telegraphs, and tiered reward chests for world bosses (*King Spider*, *Chapeau*, *Karkome*).
 - [ ] **Seasonal Event Automation**: Automated in-game holidays (Halloween pumpkin drops, Christmas gift boxes, Summer festival events).
@@ -712,6 +727,12 @@ Stationed at prime leveling areas across Planet Junon:
 | **🗡️ Squad Nemesis & Grudge Revenge** | Re-engaging monster that defeated ally | Squad remembers killer for 10m; re-engaging triggers vengeance war cries and a 2-minute "Vengeance" combat power buff. |
 | **🏰 Clan Agit Life & Enlistment** | High Affinity ($\ge 85$) / Clan Hall visit | Bots petition leader to join clan and fly guild banners; inside Clan Agit, inspect vaults, sit at war tables, and spar dummies. |
 | **🍖 Field Hospitality & Traveler Aiding**| Weary real player resting near bot | Bots bow (`DoEmote 1/2`), offer hot broth, and cast healing/haste charms on low-HP/MP real players passing by. |
+| **🎯 Vulnerability Exploits** | Mob stunned / slowed / casting | Companions detect CC opening (*"Target immobilized!"*) and prioritize heavy burst spells into the damage window. |
+| **🌉 Bridge & Bottleneck Formations** | Narrow bridge, ramp, or cave passage | Squad collapses lateral wing formation into tight single-file column behind leader; re-expands in open ground. |
+| **💬 Town NPC Immersion & Lore** | Leader stops near major town NPC | Companions turn to NPC, nod attentively (`DoEmote 2`), and offer rich contextual lore/history commentary. |
+| **🎲 Companion Rivalry & Dice Games** | Mob takedowns / campfire rest | DPS/Tanks compare kill counts; during rest, bots challenge each other to d20 dice rolls (`DoEmote 3/4`) for tavern drinks. |
+| **🎁 Loyalty Spoils & Hand-Crafted Gifts** | High Affinity ($\ge 75$) during downtime | Companions present hand-crafted gifts (Holy Draughts, Starstones, alloy ingots) every ~6.5m with fanfare horns. |
+| **🛡️ Road Caravans & Intel Exchange** | Roaming bots meet on roads/paths | Traveling bots wave (`DoEmote 1`) and exchange real-time road condition reports, monster sightings, and dungeon rumors. |
 
 - **GM Fast Teleport Suite (`/tele <name>` & `/go <name>`)**:
   - *Cities & Fields*: `/tele zant`, `/tele adventure`, `/tele junonpolis` (`/go junon`), `/tele eucar`, `/tele xitasanctuary` (`/tele xita`), `/tele luxem`, `/tele breezy`, `/tele elvergel`, `/tele animalake`, `/tele kenji`, `/tele forestofwisdom`, `/tele desertofthedead`.

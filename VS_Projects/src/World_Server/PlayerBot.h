@@ -410,6 +410,14 @@ public:
     void CheckClanAgitLife( );
     void CheckTravelerHospitality( );
 
+    // Phase 12 / Milestone 18: Tactical Exploits, Terrain Formations, NPC Lore & Loyalty Gifts
+    bool CheckVulnerabilityExploit( CMonster* mob );
+    bool CheckTerrainBottlenecks( fPoint& destPos );
+    void CheckTownNpcInteractions( );
+    void CheckInterBotRivalryAndDice( );
+    void CheckCompanionLoyaltyGift( );
+    void CheckRoadCaravanIntel( );
+
 private:
     CPlayer* m_player;
     BotState m_state;
@@ -589,6 +597,14 @@ private:
     bool m_hasAskedToJoinClan;
     clock_t m_lastClanAgitActionTime;
     clock_t m_lastHospitalityTime;
+
+    // Phase 12 / Milestone 18: State Tracking
+    clock_t m_lastVulnerabilityCalloutTime;
+    bool m_isBottleneckFormationActive;
+    clock_t m_lastNpcCommentTime;
+    clock_t m_lastRivalryBanterTime;
+    clock_t m_lastLoyaltyGiftTime;
+    clock_t m_lastCaravanIntelTime;
 };
 
 class CBotManager {

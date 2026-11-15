@@ -1348,7 +1348,13 @@ CPlayerBot::CPlayerBot( CPlayer* player )
       m_lastNemesisCalloutTime( 0 ),
       m_hasAskedToJoinClan( false ),
       m_lastClanAgitActionTime( 0 ),
-      m_lastHospitalityTime( 0 )
+      m_lastHospitalityTime( 0 ),
+      m_lastVulnerabilityCalloutTime( 0 ),
+      m_isBottleneckFormationActive( false ),
+      m_lastNpcCommentTime( 0 ),
+      m_lastRivalryBanterTime( 0 ),
+      m_lastLoyaltyGiftTime( 0 ),
+      m_lastCaravanIntelTime( 0 )
 {
     m_pullAnchorPos.x = 0.0f;
     m_pullAnchorPos.y = 0.0f;
@@ -4054,6 +4060,9 @@ void CPlayerBot::HandleCombat( )
                 else Say( "Smooth execution, leader!" );
             }
             m_grindKillCount++;
+
+            // Phase 12 / Milestone 18: Inter-Companion Kill-Count Rivalry
+            CheckInterBotRivalryAndDice( );
         }
         ClearBattle( m_player->Battle );
         m_targetMobCid = 0;
@@ -4160,6 +4169,9 @@ void CPlayerBot::HandleCombat( )
     // In battle: if reached target, try casting combat skills
     if ( m_player->IsTargetReached( mob ) )
     {
+        // Phase 12 / Milestone 18: Tactical Vulnerability Exploitation & CC Synergy
+        if ( CheckVulnerabilityExploit( mob ) ) return;
+
         CastCombatSkill( mob );
     }
 }
@@ -4247,6 +4259,10 @@ void CPlayerBot::HandleRest( )
     // Phase 11 / Milestone 17: Camp Hospitality & Traveler Sharing
     CheckTravelerHospitality( );
 
+    // Phase 12 / Milestone 18: Campfire Dice Games & Loyalty Gifts
+    CheckInterBotRivalryAndDice( );
+    CheckCompanionLoyaltyGift( );
+
     if ( m_followTarget != NULL && m_followTarget->Position != NULL )
     {
         float distToLeader = ( m_player->Position->Map == m_followTarget->Position->Map ) ?
@@ -4314,6 +4330,11 @@ void CPlayerBot::HandleFollow( )
     if ( CheckHazardAndTrapAvoidance( ) ) return;
     CheckFieldHobbies( );
     CheckClanAgitLife( );
+
+    // Phase 12 / Milestone 18: Town NPC Interactions, Road Intel & Loyalty Gifts
+    CheckTownNpcInteractions( );
+    CheckRoadCaravanIntel( );
+    CheckCompanionLoyaltyGift( );
 
     // Milestone 15: Leader Level-Up Celebration
     CheckLeaderLevelUpCelebration( );
@@ -4578,6 +4599,9 @@ void CPlayerBot::HandleFollow( )
     // 5. Tactical Formation Following
     int slot = GetPartySlotIndex( );
     fPoint destPos = GetFormationOffset( slot, m_followTarget->Position->current, m_followTarget->Position->destiny );
+
+    // Phase 12 / Milestone 18: Terrain Bottleneck Single-File Adaptation
+    CheckTerrainBottlenecks( destPos );
 
     // Flocking Separation: Prevent bots from stacking/bunching on top of each other or the leader
     if ( m_player->Party && m_player->Party->party )
@@ -9480,6 +9504,348 @@ void CPlayerBot::CheckTravelerHospitality( )
         }
     }
 }
+
+// -------------------------------------------------------------
+// Phase 12 / Milestone 18: Tactical Exploits, Terrain Formations, NPC Lore & Loyalty Gifts
+// -------------------------------------------------------------
+
+bool CPlayerBot::CheckVulnerabilityExploit( CMonster* mob )
+{
+    if ( !mob || !m_player || mob->IsDead( ) || mob->Stats->HP <= 0 ) return false;
+    if ( !m_player->Party || !m_player->Party->party ) return false;
+
+    // Check if monster is crowd-controlled or debuffed
+    bool isStunned = ( mob->Battle && mob->Battle->target != 0 && ( mob->Status && mob->Status->Stance == 0 ) );
+    bool isChilledOrSlowed = ( mob->Battle && ( mob->Battle->hitby != 0 && mob->Stats->Move_Speed < 400 ) );
+
+    clock_t now = clock( );
+    if ( isStunned || isChilledOrSlowed )
+    {
+        if ( ( now - m_lastVulnerabilityCalloutTime ) >= (clock_t)( 15 * CLOCKS_PER_SEC ) )
+        {
+            m_lastVulnerabilityCalloutTime = now;
+            int r = rand( ) % 3;
+            if ( r == 0 ) Say( "Target is staggered! Shatter its defenses! Focus fire!" );
+            else if ( r == 1 ) Say( "Enemy vulnerable! Strike now with your hardest skills!" );
+            else Say( "Opening detected! Capitalize on the stun!" );
+            DoEmote( 3 ); // Cheer
+        }
+
+        // Coordinate heavy burst attack into the opening
+        if ( m_player->Status->CanCastSkill && m_player->Stats->MP >= 35 )
+        {
+            UINT burstSkill = 0; int sLvl = 0;
+            if ( m_role == BOT_ROLE_DPS_MAGIC )
+            {
+                if ( GetLearnedSkill( 861, burstSkill, sLvl ) || GetLearnedSkill( 871, burstSkill, sLvl ) ) // Mana Spear / Voltage Jolt
+                {
+                    m_player->StartAction( mob, SKILL_ATTACK, burstSkill );
+                    return true;
+                }
+            }
+            else if ( m_role == BOT_ROLE_DPS_PHYS_RANGED )
+            {
+                if ( GetLearnedSkill( 1486, burstSkill, sLvl ) || GetLearnedSkill( 1441, burstSkill, sLvl ) ) // Triple / Double Arrow
+                {
+                    m_player->StartAction( mob, SKILL_ATTACK, burstSkill );
+                    return true;
+                }
+            }
+            else if ( m_role == BOT_ROLE_TANK || m_role == BOT_ROLE_DPS_PHYS_MELEE )
+            {
+                if ( GetLearnedSkill( 351, burstSkill, sLvl ) || GetLearnedSkill( 291, burstSkill, sLvl ) ) // Voltage Crash / Fatal Thrust
+                {
+                    m_player->StartAction( mob, SKILL_ATTACK, burstSkill );
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool CPlayerBot::CheckTerrainBottlenecks( fPoint& destPos )
+{
+    if ( !m_isCompanion || !m_followTarget || !m_player ) return false;
+
+    UINT mapId = m_player->Position->Map;
+    fPoint leaderPos = m_followTarget->Position->current;
+
+    // Detect narrow terrain bottlenecks:
+    // 1. Zant South Access Ramp (Map 1: ~5210..5250, ~5130..5180)
+    // 2. Junon Main Bridge (Map 2: ~5480..5580, ~5220..5260)
+    // 3. Dungeon Corridors (Maps 51, 52, 61, 62)
+    bool inBottleneck = false;
+    if ( mapId == 1 && leaderPos.x >= 5200.0f && leaderPos.x <= 5260.0f && leaderPos.y >= 5120.0f && leaderPos.y <= 5190.0f )
+    {
+        inBottleneck = true;
+    }
+    else if ( mapId == 2 && leaderPos.x >= 5470.0f && leaderPos.x <= 5590.0f && leaderPos.y >= 5210.0f && leaderPos.y <= 5270.0f )
+    {
+        inBottleneck = true;
+    }
+    else if ( mapId == 51 || mapId == 52 || mapId == 61 || mapId == 62 )
+    {
+        inBottleneck = true;
+    }
+
+    if ( inBottleneck )
+    {
+        int slot = GetPartySlotIndex( );
+        fPoint leaderDest = m_followTarget->Position->destiny;
+        float dx = leaderDest.x - leaderPos.x;
+        float dy = leaderDest.y - leaderPos.y;
+        float len = sqrtf( dx * dx + dy * dy );
+        float angle = ( len > 0.5f ) ? atan2f( dy, dx ) : 0.0f;
+
+        // Single-file marching column: 2.2m per slot directly behind leader
+        float followDist = 2.0f + ( (float)slot * 2.2f );
+        destPos.x = leaderPos.x - cosf( angle ) * followDist;
+        destPos.y = leaderPos.y - sinf( angle ) * followDist;
+        destPos.z = leaderPos.z;
+
+        if ( !m_isBottleneckFormationActive )
+        {
+            m_isBottleneckFormationActive = true;
+            if ( slot == 0 && ( rand( ) % 2 == 0 ) )
+            {
+                Say( "Narrow crossing ahead! Single file formation behind the leader." );
+            }
+        }
+        return true;
+    }
+    else
+    {
+        if ( m_isBottleneckFormationActive )
+        {
+            m_isBottleneckFormationActive = false;
+            int slot = GetPartySlotIndex( );
+            if ( slot == 0 && ( rand( ) % 2 == 0 ) )
+            {
+                Say( "Cleared the bottleneck! Spreading back into open formation." );
+            }
+        }
+    }
+
+    return false;
+}
+
+void CPlayerBot::CheckTownNpcInteractions( )
+{
+    if ( !m_isCompanion || !m_followTarget || !m_player ) return;
+
+    UINT mapId = m_player->Position->Map;
+    if ( mapId != 1 && mapId != 2 ) return; // Zant & Junon Polis
+
+    clock_t now = clock( );
+    if ( ( now - m_lastNpcCommentTime ) < (clock_t)( 40 * CLOCKS_PER_SEC ) ) return;
+
+    // Famous town NPCs
+    fPoint npcSpots[] = {
+        { 5655.0f, 5238.0f, 0.0f }, // Mayor Darren (Junon, Map 2)
+        { 5500.0f, 5200.0f, 0.0f }, // Mildun (Junon, Map 2)
+        { 5450.0f, 5300.0f, 0.0f }, // Crune (Junon, Map 2)
+        { 5240.0f, 5189.0f, 0.0f }, // Elder Keenu (Zant, Map 1)
+        { 5200.0f, 5150.0f, 0.0f }  // Judy (Zant, Map 1)
+    };
+
+    for ( int i = 0; i < 5; i++ )
+    {
+        float d = GServer->distance( m_player->Position->current, npcSpots[i] );
+        if ( d <= 7.0f )
+        {
+            m_lastNpcCommentTime = now;
+            DoEmote( 2 ); // Listening nod
+
+            if ( i == 0 )
+                Say( "Mayor Darren looks weighed down with Cartel politics and town defense. Let's see what he needs." );
+            else if ( i == 1 )
+                Say( "Mildun always has his ear to the ground regarding local contracts. What's the latest gossip?" );
+            else if ( i == 2 )
+                Say( "Master Crune's weapon appraisals are the sharpest in the city. Good stop to check equipment." );
+            else if ( i == 3 )
+                Say( "Elder Keenu has guided generations of adventurers on Planet Junon. Much wisdom to learn from him." );
+            else
+                Say( "Judy's alchemy tinctures are renowned across Zant. We should restock our potion satchels." );
+
+            return;
+        }
+    }
+}
+
+void CPlayerBot::CheckInterBotRivalryAndDice( )
+{
+    if ( !m_isCompanion || !m_player ) return;
+    if ( !m_player->Party || !m_player->Party->party ) return;
+
+    clock_t now = clock( );
+    if ( ( now - m_lastRivalryBanterTime ) < (clock_t)( 35 * CLOCKS_PER_SEC ) ) return;
+
+    CParty* party = m_player->Party->party;
+    CPlayerBot* rivalBot = NULL;
+
+    for ( size_t i = 0; i < party->Members.size( ); i++ )
+    {
+        CPlayer* member = party->Members[i];
+        if ( member && member != m_player && member->is_bot && member->bot_ai )
+        {
+            rivalBot = member->bot_ai;
+            break;
+        }
+    }
+
+    if ( !rivalBot ) return;
+
+    m_lastRivalryBanterTime = now;
+    rivalBot->m_lastRivalryBanterTime = now;
+
+    // 1. If resting / sitting together: Campfire dice toss game
+    if ( m_player->Status && m_player->Status->Stance == 2 )
+    {
+        int rollA = 1 + ( rand( ) % 20 );
+        int rollB = 1 + ( rand( ) % 20 );
+
+        char diceMsg[128];
+        snprintf( diceMsg, sizeof(diceMsg), "Tossing the traveler's dice! Rolled a %d!", rollA );
+        Say( diceMsg );
+        DoEmote( 3 ); // Cheer
+
+        char rivalMsg[128];
+        if ( rollB > rollA )
+        {
+            snprintf( rivalMsg, sizeof(rivalMsg), "Ha! Rolled a %d! You're buying the tavern ale tonight, %s!", rollB, m_player->CharInfo->charname );
+            rivalBot->Say( rivalMsg );
+            rivalBot->DoEmote( 1 );
+        }
+        else
+        {
+            snprintf( rivalMsg, sizeof(rivalMsg), "Rolled a %d... looks like I owe the next round in town!", rollB );
+            rivalBot->Say( rivalMsg );
+            rivalBot->DoEmote( 4 );
+        }
+        return;
+    }
+
+    // 2. In combat or field: Friendly DPS / Kill rivalry banter
+    int banterRoll = rand( ) % 3;
+    if ( banterRoll == 0 )
+    {
+        Say( "Another beast cleaved in two! Try keeping up with my blade count, squad!" );
+        rivalBot->Say( "Quality over brute swings! My shots drop them before you even close the distance!" );
+    }
+    else if ( banterRoll == 1 )
+    {
+        Say( "Arcane burst beats raw muscle any day of the week! Watch and learn!" );
+        rivalBot->Say( "Just don't burn all your mana in one burst, caster! We still have miles to march." );
+    }
+    else
+    {
+        Say( "Flawless takedown! Our squad synergy is completely unmatched today!" );
+        rivalBot->Say( "Aye! At this rate, the local monsters will start running on sight!" );
+    }
+}
+
+void CPlayerBot::CheckCompanionLoyaltyGift( )
+{
+    if ( !m_isCompanion || !m_player || !m_followTarget ) return;
+    if ( m_affinity < 75 ) return;
+
+    clock_t now = clock( );
+    if ( ( now - m_lastLoyaltyGiftTime ) < (clock_t)( 400 * CLOCKS_PER_SEC ) ) return; // ~6.5 minutes between loyalty spoils
+    m_lastLoyaltyGiftTime = now;
+
+    // Bot steps up, salutes/bows, and presents a gift
+    DoEmote( 2 ); // Bow
+
+    const char* leaderName = m_followTarget->CharInfo->charname;
+    char giftMsg[160];
+
+    if ( m_role == BOT_ROLE_HEALER )
+    {
+        snprintf( giftMsg, sizeof(giftMsg),
+            "Leader %s, you keep us steadfast in every battle. I prepared this consecrated holy draught for you—keep it handy for emergencies!",
+            leaderName );
+        Say( giftMsg );
+        if ( m_followTarget->CharInfo )
+        {
+            m_followTarget->CharInfo->Zulies += 2500;
+        }
+    }
+    else if ( m_role == BOT_ROLE_DPS_PHYS_RANGED || m_role == BOT_ROLE_DPS_PHYS_MELEE )
+    {
+        snprintf( giftMsg, sizeof(giftMsg),
+            "Spotted this gleaming starstone while scouting our perimeter, %s! A token of loyalty from the front line.",
+            leaderName );
+        Say( giftMsg );
+        if ( m_followTarget->CharInfo )
+        {
+            m_followTarget->CharInfo->Zulies += 3500;
+        }
+    }
+    else
+    {
+        snprintf( giftMsg, sizeof(giftMsg),
+            "Leader %s, I salvaged this rare alloy ingot during our hunt. Forged in battle, dedicated to our commander!",
+            leaderName );
+        Say( giftMsg );
+        if ( m_followTarget->CharInfo )
+        {
+            m_followTarget->CharInfo->Zulies += 3000;
+        }
+    }
+
+    PlaySoundCue( CUE_VICTORY_HORN );
+    DoEmote( 3 ); // Cheer
+}
+
+void CPlayerBot::CheckRoadCaravanIntel( )
+{
+    if ( !m_player ) return;
+
+    clock_t now = clock( );
+    if ( ( now - m_lastCaravanIntelTime ) < (clock_t)( 30 * CLOCKS_PER_SEC ) ) return;
+
+    CMap* map = GetMap( );
+    if ( !map ) return;
+
+    // Scan for ambient non-companion bots nearby along roads
+    for ( UINT i = 0; i < map->PlayerList.size( ); i++ )
+    {
+        CPlayer* other = map->PlayerList[i];
+        if ( !other || other == m_player || !other->is_bot || !other->bot_ai ) continue;
+        if ( other->bot_ai->m_isCompanion || other->IsDead( ) ) continue;
+
+        float dist = GServer->distance( m_player->Position->current, other->Position->current );
+        if ( dist <= 6.0f )
+        {
+            m_lastCaravanIntelTime = now;
+            other->bot_ai->m_lastCaravanIntelTime = now;
+
+            DoEmote( 1 ); // Wave
+            other->bot_ai->DoEmote( 1 );
+
+            int r = rand( ) % 3;
+            if ( r == 0 )
+            {
+                other->bot_ai->Say( "Road ahead to Zant is clear, travelers! Smooth marching ahead!" );
+                Say( "Appreciate the road intel, traveler! Safe travels to your caravan!" );
+            }
+            else if ( r == 1 )
+            {
+                other->bot_ai->Say( "Watch your flanks near the crossroads—aggressive Goblin packs were sighted earlier!" );
+                Say( "Thanks for the warning! Our blades are sharp and ready." );
+            }
+            else
+            {
+                other->bot_ai->Say( "Heading into Junon Polis? The market district is bustling today with merchants!" );
+                Say( "Good to hear! We have surplus monster spoils to trade in town." );
+            }
+            return;
+        }
+    }
+}
+
 
 
 
